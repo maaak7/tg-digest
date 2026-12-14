@@ -1,30 +1,67 @@
-# Нічний дайджест з Telegram
+# Overnight Telegram Digest
 
-Щоранку збирає пости з твоїх каналів, об'єднує повтори в події через Claude
-і публікує HTML-сторінку + `digest.json` для віджета.
+Every morning it collects overnight posts from your Telegram channels, merges duplicates into
+events with Claude, and publishes an HTML page plus a `digest.json` for an iPhone widget.
 
-## Запуск
+## How it works
 
-1. Локально, один раз:
+- The script reads the channels from `channels.txt` for the last `WINDOW_HOURS` hours (default 10).
+- Claude merges posts about the same event, writes a short title and one sentence of substance.
+  Strikes on targets in Russia are merged into one item, and news about weapon deliveries goes last.
+- Events are ranked by the number of distinct channels that covered them.
+  The first `TOP_N` (default 7) go into "Головне" (top), the rest into a collapsed "Ще" (more) block.
+- Output: `docs/index.html` (the page) and `docs/digest.json` (for the widget: `top` and `more` lists).
+
+## Setup
+
+1. Locally, once:
    ```
+   python3 -m venv .venv && source .venv/bin/activate
    pip install -r requirements.txt
    export TG_API_ID=... TG_API_HASH=...
    python login.py
    ```
-   Введи номер і код з Telegram. Скрипт надрукує `TG_SESSION` і список твоїх каналів.
-2. Впиши потрібні канали в `channels.txt`.
-3. Перевір вигляд без Telegram: `python digest.py --demo`, відкрий `docs/index.html`.
-4. Створи репозиторій на GitHub і запуш проєкт.
-5. Settings → Secrets and variables → Actions, додай 4 секрети:
-   `TG_API_ID`, `TG_API_HASH`, `TG_SESSION`, `ANTHROPIC_API_KEY`.
-6. Settings → Pages → Source: Deploy from a branch → `main` / `/docs`.
-7. Actions → «Нічний дайджест» → Run workflow (перший ручний запуск).
-   Далі працює сам о 06:30 (Київ, зимовий час).
+   Get `api_id` and `api_hash` at my.telegram.org → API development tools.
+   Enter your phone number and the code from Telegram. The script prints `TG_SESSION`
+   and the list of your channels.
+2. Put the channels you want into `channels.txt` (one per line).
+3. Preview without Telegram: `python digest.py --demo`, then `open docs/index.html`.
+4. Create a public GitHub repository and push the project.
+5. Settings → Secrets and variables → Actions, add 4 secrets:
+   `TG_API_ID`, `TG_API_HASH`, `TG_SESSION`, `ANTHROPIC_API_KEY`
+   (create the key at platform.claude.com and choose a longer expiry).
+6. Settings → Actions → General → Workflow permissions: Read and write permissions.
+7. Settings → Pages → Source: Deploy from a branch → `main` / `/docs`.
+8. Actions → "Нічний дайджест" → Run workflow (first manual run).
+   After that it runs on its own on the schedule from `.github/workflows/digest.yml`.
 
-## Важливо
+## Environment variables (in `digest.yml`, `env` block)
 
-- `TG_SESSION` дає повний доступ до акаунта. Тільки в секрети, нікуди більше.
-- Pages на безкоштовному GitHub працює лише з публічних репозиторіїв, тобто
-  дайджест буде загальнодоступний за посиланням. Якщо це не підходить,
-  розгорни `docs/` на Cloudflare Pages (безкоштовно, може бути приватним).
-- Влітку (UTC+3) зміни cron на `30 3 * * *`, щоб лишилось 06:30.
+| Variable | Default | What it does |
+|---|---|---|
+| `WINDOW_HOURS` | 10 | how many hours back to take posts from |
+| `TOP_N` | 7 | how many events go into "Головне" |
+| `CLAUDE_MODEL` | `claude-haiku-5-5` | model used for the summary |
+
+## Schedule
+
+The cron in `digest.yml` is in UTC. For 09:00 Kyiv time use `0 7 * * *` in winter (UTC+2)
+and `0 6 * * *` in summer (UTC+3). The 23:00-09:00 window matches `WINDOW_HOURS: "10"`.
+
+## Updating after code changes
+
+```
+git add . && git commit -m "update" && git pull --rebase && git push
+```
+
+`git pull --rebase` is needed because the bot commits to `docs/` every day.
+
+## Important
+
+- `TG_SESSION` gives full access to your account. Keep it only in GitHub secrets, nowhere else.
+  The same goes for `api_hash` and the Claude API key: never paste them into chats or commit them.
+- GitHub Pages on the free plan works only from public repositories, so the digest will be
+  available to anyone with the link. If that doesn't work for you, deploy `docs/` to
+  Cloudflare Pages (free, can be private).
+- If you leave a channel, remove it from `channels.txt`: public channels will still be read,
+  private ones are skipped by the script.
