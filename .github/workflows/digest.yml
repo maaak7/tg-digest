@@ -2,8 +2,8 @@ name: Нічний дайджест
 
 on:
   schedule:
-    - cron: "30 4 * * *"   # 06:30 за Києвом узимку (UTC+2); влітку буде 07:30
-  workflow_dispatch: {}      # кнопка «Run workflow» для ручного запуску
+    - cron: "0 7 * * *"   # 09:00 за Києвом узимку (UTC+2)
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -19,6 +19,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Згенерувати дайджест
         env:
+          WINDOW_HOURS: "10"
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
