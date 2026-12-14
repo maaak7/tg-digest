@@ -1,0 +1,19 @@
+# Один канал на рядок: @username для публічних, або числовий id для приватних.
+# Список своїх каналів покаже login.py.
+@suspilneternopil
+@gruntmedia
+@lachentyt
+@ssternenko
+@novinach
+@databord
+@ukraine_context
+@te20hvylyn
+@fanaticoua
+@wallstreetukr
+@fixabug
+@tsyfrovi_vietnamky
+@torontotv
+@regionality
+@kosht_media
+@skilkyskilky
+@OGoMono
