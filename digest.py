@@ -99,15 +99,22 @@ def summarize(posts):
     )
     resp = client.messages.create(
         model=os.environ.get("CLAUDE_MODEL", "claude-haiku-5-5"),
-        max_tokens=8000,
+        max_tokens=16000,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": numbered}],
     )
+    # беремо лише текстові блоки (є ще блоки "thinking")
     raw = "".join(b.text for b in resp.content if b.type == "text").strip()
-    if raw.startswith("```"):
-        raw = raw.strip("`")
-        raw = raw[raw.find("{"):]
-    data = json.loads(raw)
+    # вирізаємо JSON між першою { і останньою }
+    start, end = raw.find("{"), raw.rfind("}")
+    try:
+        if start == -1 or end == -1:
+            raise ValueError("у відповіді немає JSON")
+        data = json.loads(raw[start : end + 1])
+    except ValueError:
+        print(f"[!] stop_reason={resp.stop_reason}", file=sys.stderr)
+        print(f"[!] Початок відповіді Claude:\n{raw[:1500]}", file=sys.stderr)
+        raise
 
     for topic in data.get("topics", []):
         for ev in topic.get("events", []):
