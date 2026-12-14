@@ -1,14 +1,14 @@
-"""Збирає нічні пости з Telegram-каналів, групує за подіями через Claude
-і генерує docs/index.html + docs/digest.json.
+"""Collects overnight posts from Telegram channels, groups them into events with Claude,
+and generates docs/index.html + docs/digest.json.
 
-Змінні середовища:
-  TG_API_ID, TG_API_HASH, TG_SESSION  — з my.telegram.org і login.py
-  ANTHROPIC_API_KEY                   — ключ Claude API
-  WINDOW_HOURS (необов'язково, 10)    — скільки годин назад брати пости
-  TOP_N (необов'язково, 7)            — скільки подій у блоці «Головне»
-  CLAUDE_MODEL (необов'язково)        — модель для зведення
+Environment variables:
+  TG_API_ID, TG_API_HASH, TG_SESSION  - from my.telegram.org and login.py
+  ANTHROPIC_API_KEY                   - Claude API key
+  WINDOW_HOURS (optional, 10)         - how many hours back to take posts from
+  TOP_N (optional, 7)                 - how many events go into the "Головне" block
+  CLAUDE_MODEL (optional)             - model used for the summary
 
-Запуск з прикладом без Telegram/Claude:  python digest.py --demo
+Run with sample data, without Telegram/Claude:  python digest.py --demo
 """
 import asyncio
 import html
@@ -25,19 +25,28 @@ TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
 
-SYSTEM_PROMPT = """Ти редактор ранкового новинного дайджесту українською.
-Тобі дають список постів з Telegram-каналів за ніч. Багато постів — про одну й ту саму подію.
-Завдання:
-1. Об'єднай пости про одну подію в один пункт (прибери повтори).
-2. Для кожної події: короткий заголовок: до 7 слів і не більше 55 символів (він має влізти у віджет у два рядки) і РІВНО ОДНЕ речення суті (до 25 слів).
-   Лише факти з постів, нічого не вигадуй. Якщо джерела суперечать одне одному — так і напиши.
-3. Для кожної події вкажи тему одним словом (Війна, Політика, Економіка, Світ, Суспільство, Інше).
-4. Відкинь: рекламу, розіграші, прощання з підписниками, дрібні місцеві новини без значення
-   для широкої аудиторії, пости без новинної цінності.
-5. Для кожної події поверни номери ВСІХ постів-джерел (поле "ids") — за їх кількістю різних
-   каналів потім рахується важливість, тож не пропускай жодного поста про цю подію.
-Відповідай ТІЛЬКИ валідним JSON без markdown:
-{"events":[{"title":"...","summary":"...","topic":"...","ids":[1,2]}]}"""
+SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
+You get a numbered list of overnight posts from Telegram channels. Many posts are about the same event.
+Your tasks:
+1. Merge posts about the same event into one item (remove duplicates).
+2. For each event write a short title: at most 7 words and at most 55 characters (it must fit
+   the widget in two lines), and EXACTLY ONE sentence of substance (up to 25 words).
+   Use only facts from the posts, invent nothing. If sources contradict each other, say so.
+3. For each event give a one-word topic: Війна, Політика, Економіка, Світ, Суспільство or Інше.
+4. Drop: ads, giveaways, channel farewells, minor local news without wider significance,
+   and posts with no news value.
+5. MERGE INTO ONE event all reports about Ukrainian strikes on targets in Russia and in the
+   occupied territories (plants, refineries, depots, logistics, Iskander launchers, launchers,
+   airfields, etc.): one item like "ЗСУ уразили цілі в РФ", listing the specific targets in the
+   one-sentence summary. Likewise merge similar groups of events (e.g. all overnight drone/missile
+   attacks on Ukraine into one).
+6. Weapon deliveries, military aid, handovers of equipment to Ukraine and aid packages are less
+   important to this reader: set "low": true for such events (false for all others).
+7. For each event return the numbers of ALL source posts (field "ids"): importance is later
+   computed from the number of distinct channels, so do not skip any post about the event.
+Write titles and summaries in Ukrainian.
+Answer ONLY with valid JSON, no markdown:
+{"events":[{"title":"...","summary":"...","topic":"...","low":false,"ids":[1,2]}]}"""
 
 
 def load_channels():
@@ -64,7 +73,7 @@ async def fetch_posts(hours):
                 target = int(target)
             try:
                 entity = await client.get_entity(target)
-            except Exception as e:  # канал не знайдено / немає доступу
+            except Exception as e:  # channel not found / no access
                 print(f"[!] {ch}: {e}", file=sys.stderr)
                 continue
             title = getattr(entity, "title", str(ch))
@@ -73,7 +82,7 @@ async def fetch_posts(hours):
                 if m.date < since:
                     break
                 text = (m.message or "").strip()
-                if len(text) < 20:  # самі картинки/стікери пропускаємо
+                if len(text) < 20:  # skip image-only posts and stickers
                     continue
                 link = (
                     f"https://t.me/{username}/{m.id}"
@@ -105,9 +114,9 @@ def summarize(posts):
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": numbered}],
     )
-    # беремо лише текстові блоки (є ще блоки "thinking")
+    # take only text blocks (there are also "thinking" blocks)
     raw = "".join(b.text for b in resp.content if b.type == "text").strip()
-    # вирізаємо JSON між першою { і останньою }
+    # cut out the JSON between the first { and the last }
     start, end = raw.find("{"), raw.rfind("}")
     try:
         if start == -1 or end == -1:
@@ -133,8 +142,8 @@ def summarize(posts):
         ev["_idx"] = idx
         if ev.get("title") and sources:
             events.append(ev)
-    # важливість = кількість різних каналів; при рівності — порядок від моделі
-    events.sort(key=lambda e: (-e["channels"], e["_idx"]))
+    # importance = number of distinct channels; ties keep the model's order; low-priority events go last
+    events.sort(key=lambda e: (bool(e.get("low")), -e["channels"], e["_idx"]))
     top_n = int(os.environ.get("TOP_N", "7"))
     data = {"top": events[:top_n], "more": events[top_n:]}
     return data
@@ -201,7 +210,7 @@ def write_output(data):
     OUT.mkdir(exist_ok=True)
     generated = datetime.now(TZ).strftime("%d.%m.%Y, %H:%M")
     top, more = data.get("top", []), data.get("more", [])
-    # digest.json — для віджета (компактний)
+    # digest.json - compact version for the widget
     widget = {
         "generated": generated,
         "count": len(top) + len(more),

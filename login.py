@@ -1,9 +1,9 @@
-"""Одноразовий вхід у Telegram. Запусти локально, введи номер і код.
+"""One-time Telegram login. Run locally, enter your phone number and the code.
 
     TG_API_ID=123 TG_API_HASH=abc python login.py
 
-Скрипт надрукує рядок сесії. Це ПОВНИЙ доступ до акаунта: клади його тільки
-в секрети GitHub (TG_SESSION), нікому не показуй і не коміть.
+The script prints a session string. It gives FULL access to your account: put it
+only into GitHub secrets (TG_SESSION), never show it to anyone and never commit it.
 """
 import os
 from telethon.sync import TelegramClient
