@@ -103,7 +103,7 @@ def summarize(posts):
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": numbered}],
     )
-    raw = resp.content[0].text.strip()
+    raw = "".join(b.text for b in resp.content if b.type == "text").strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
         raw = raw[raw.find("{"):]
