@@ -24,7 +24,7 @@ OUT = ROOT / "docs"
 TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
-MAX_SHORT = 85  # two lines in the widget
+MAX_SHORT = 78  # two lines in the widget
 TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Інше"]
 
 SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
