@@ -57,3 +57,19 @@ jobs:
           git add docs
           git commit -m "Дайджест $(date -u +%F)" || echo "без змін"
           git push
+      # last step: if it fails, the digest is already published
+      - name: Надіслати пуш
+        if: steps.check.outputs.fresh != 'true'
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+        run: |
+          # wait up to 5 minutes for Pages, so that a tap opens the new digest
+          want=$(jq -r .generated docs/digest.json)
+          for i in $(seq 1 30); do
+            live=$(curl -s "https://maaak7.github.io/tg-digest/digest.json?t=$(date +%s)" | jq -r .generated || true)
+            [[ "$live" == "$want" ]] && break
+            sleep 10
+          done
+          echo "На сайті: $live, очікували: $want"
+          python push.py

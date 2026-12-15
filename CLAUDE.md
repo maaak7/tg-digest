@@ -9,13 +9,15 @@ static files, GitHub Pages serves them, and an iPhone widget polls the JSON.
 
 ```
 digest.yml (cron) -> digest.py: Telethon -> Claude -> docs/{index.html,digest.json}
-  -> bot commits docs/ to main -> GitHub Pages deploy -> iOS Claude widget
+  -> bot commits docs/ to main -> GitHub Pages deploy -> push.py -> iPhone (Home Screen web app)
+                                                      -> iOS Claude widget
 ```
 
 - `digest.py`: the whole pipeline (fetch, summarize, render, write).
 - `channels.txt`: one channel per line, `@username` or numeric id; `#` starts a comment.
 - `login.py`: interactive one-time login that prints `TG_SESSION`. The user runs it, not Claude.
-- `push.py`: sends a web push about the digest; run by hand, not in the workflow yet. Keys are in `.secrets/` (gitignored).
+- `push.py`: sends a web push about the digest; the last step of `digest.yml`, so every manual run also pushes to the
+  phone. Keys are GitHub secrets, with local copies in `.secrets/` (gitignored).
 - `docs/`: `index.html` and `digest.json` are generated, never edit by hand. `sw.js`, `manifest.json` and
   `icon.png` are static files for the Home Screen app and web push.
 

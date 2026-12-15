@@ -56,11 +56,18 @@ generated after 08:00. Manual runs always regenerate.
 In winter (UTC+2) use `45 6 * * *` and `53 6 * * *`, in summer (UTC+3) `45 5 * * *` and `53 5 * * *`.
 `WINDOW_HOURS: "10"` covers roughly 22:45-08:45.
 
-## Push notifications (being tested)
+## Push notifications
 
 Open the page in Safari, Share → Add to Home Screen, open it from the icon and tap "Увімкнути сповіщення".
 Copy the subscription code at the bottom of the page into `.secrets/subscription.json`.
-`python push.py` then sends a push signed with `.secrets/vapid.pem`. It is not part of the workflow yet.
+`python push.py` then sends a test push signed with `.secrets/vapid.pem`.
+
+The workflow sends a push after each new digest, using two more secrets:
+```
+gh secret set VAPID_PRIVATE_KEY < .secrets/vapid.pem
+gh secret set PUSH_SUBSCRIPTION < .secrets/subscription.json
+```
+If pushes stop (the step fails with 404 or 410), enable notifications on the page again and update `PUSH_SUBSCRIPTION`.
 
 ## Updating after code changes
 
