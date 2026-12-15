@@ -2,22 +2,45 @@ name: Нічний дайджест
 
 on:
   schedule:
-    - cron: "0 7 * * *"   # 09:00 за Києвом узимку (UTC+2)
+    # UTC; Kyiv is UTC+2 in winter, UTC+3 in summer
+    - cron: "45 6 * * *"   # 08:45 Kyiv in winter
+    - cron: "53 6 * * *"   # 08:53, backup: skipped if the digest is already fresh
   workflow_dispatch: {}
 
 permissions:
   contents: write
+
+# one run at a time, so the backup sees the result of the first run
+concurrency:
+  group: digest
 
 jobs:
   digest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # latest commit, not the one from when the run was queued
+      - name: Перевірити, чи дайджест уже є
+        id: check
+        run: |
+          generated=$(jq -r '.generated // ""' docs/digest.json || true)   # "DD.MM.YYYY, HH:MM"
+          today=$(TZ=Europe/Kyiv date +%d.%m.%Y)
+          fresh=false
+          # manual runs always regenerate; a digest made before 08:00 is not the morning one
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "${generated%%,*}" == "$today" && ! "${generated##*, }" < "08:00" ]]; then
+            fresh=true
+          fi
+          echo "Останній дайджест: $generated, пропустити: $fresh"
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.fresh != 'true'
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+        if: steps.check.outputs.fresh != 'true'
       - name: Згенерувати дайджест
+        if: steps.check.outputs.fresh != 'true'
         env:
           WINDOW_HOURS: "10"
           TOP_N: "10"
@@ -27,6 +50,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python digest.py
       - name: Закомітити результат
+        if: steps.check.outputs.fresh != 'true'
         run: |
           git config user.name "digest-bot"
           git config user.email "digest-bot@users.noreply.github.com"

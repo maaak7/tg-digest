@@ -45,8 +45,12 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 
 ## Schedule
 
-The cron in `digest.yml` is in UTC. For 09:00 Kyiv time use `0 7 * * *` in winter (UTC+2)
-and `0 6 * * *` in summer (UTC+3). The 23:00-09:00 window matches `WINDOW_HOURS: "10"`.
+The cron in `digest.yml` is in UTC. It runs at 08:45 Kyiv time, with a backup at 08:53 because
+GitHub may delay or drop scheduled runs. The backup does nothing if today's digest was already
+generated after 08:00. Manual runs always regenerate.
+
+In winter (UTC+2) use `45 6 * * *` and `53 6 * * *`, in summer (UTC+3) `45 5 * * *` and `53 5 * * *`.
+`WINDOW_HOURS: "10"` covers roughly 22:45-08:45.
 
 ## Updating after code changes
 
