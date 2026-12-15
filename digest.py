@@ -24,6 +24,7 @@ OUT = ROOT / "docs"
 TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
+TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Інше"]
 
 SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
 You get a numbered list of overnight posts from Telegram channels. Many posts are about the same event.
@@ -32,7 +33,10 @@ Your tasks:
 2. For each event write a short title: at most 7 words and at most 55 characters (it must fit
    the widget in two lines), and EXACTLY ONE sentence of substance (up to 25 words).
    Use only facts from the posts, invent nothing. If sources contradict each other, say so.
-3. For each event give a one-word topic: Війна, Політика, Економіка, Світ, Суспільство or Інше.
+3. For each event give exactly one topic from this list: Війна, Політика, Економіка, Світ,
+   Суспільство, Технології, Футбол, Інше. Технології is for tech, AI, gadgets and IT companies.
+   Футбол is for everything about football (matches, transfers, clubs); other sports go to Інше.
+   Use Інше only when nothing else fits.
 4. Drop: ads, giveaways, channel farewells, minor local news without wider significance,
    and posts with no news value.
 5. MERGE INTO ONE event all reports about Ukrainian strikes on targets in Russia and in the
@@ -140,6 +144,8 @@ def summarize(posts):
         ev["channels"] = len({x["channel"] for x in sources})
         ev.pop("ids", None)
         ev["_idx"] = idx
+        if ev.get("topic") not in TOPICS:
+            ev["topic"] = "Інше"
         if ev.get("title") and sources:
             events.append(ev)
     # importance = number of distinct channels; ties keep the model's order; low-priority events go last
@@ -147,6 +153,14 @@ def summarize(posts):
     top_n = int(os.environ.get("TOP_N", "7"))
     data = {"top": events[:top_n], "more": events[top_n:]}
     return data
+
+
+def by_topic(events):
+    """Group events by topic. Topics go in order of their most important event; order inside is kept."""
+    groups = {}
+    for ev in events:
+        groups.setdefault(ev.get("topic") or "Інше", []).append(ev)
+    return list(groups.items())
 
 
 def chips(sources):
@@ -184,23 +198,23 @@ details{margin-top:24px}summary{cursor:pointer;color:var(--acc);font-weight:600;
     top, more = data.get("top", []), data.get("more", [])
     if not top and not more:
         parts.append("<p class='empty'>За ніч нічого важливого.</p>")
-    if top:
-        parts.append("<h2>Головне</h2>")
-    for ev in top:
-        parts.append("<div class='ev'>")
-        parts.append(
-            f"<div class='meta'>{html.escape(ev.get('topic', ''))} · каналів: {ev['channels']}</div>"
-        )
-        parts.append(f"<h3>{html.escape(ev['title'])}</h3>")
-        parts.append(f"<p>{html.escape(ev.get('summary', ''))}</p>")
-        parts.append(f"<div class='src'>{chips(ev['sources'])}</div></div>")
+    for topic, events in by_topic(top):
+        parts.append(f"<h2>{html.escape(topic)}</h2>")
+        for ev in events:
+            parts.append("<div class='ev'>")
+            parts.append(f"<div class='meta'>каналів: {ev['channels']}</div>")
+            parts.append(f"<h3>{html.escape(ev['title'])}</h3>")
+            parts.append(f"<p>{html.escape(ev.get('summary', ''))}</p>")
+            parts.append(f"<div class='src'>{chips(ev['sources'])}</div></div>")
     if more:
         parts.append(f"<details><summary>Ще {len(more)}</summary>")
-        for ev in more:
-            parts.append(
-                f"<div class='more'><b>{html.escape(ev['title'])}</b>"
-                f"<div class='src'>{chips(ev['sources'])}</div></div>"
-            )
+        for topic, events in by_topic(more):
+            parts.append(f"<h2>{html.escape(topic)}</h2>")
+            for ev in events:
+                parts.append(
+                    f"<div class='more'><b>{html.escape(ev['title'])}</b>"
+                    f"<div class='src'>{chips(ev['sources'])}</div></div>"
+                )
         parts.append("</details>")
     parts.append("</body></html>")
     return "".join(parts)

@@ -9,7 +9,9 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 - Claude merges posts about the same event, writes a short title and one sentence of substance.
   Strikes on targets in Russia are merged into one item, and news about weapon deliveries goes last.
 - Events are ranked by the number of distinct channels that covered them.
-  The first `TOP_N` (default 7) go into "Головне" (top), the rest into a collapsed "Ще" (more) block.
+  The first `TOP_N` (default 7) are shown in full (`top`), the rest go into a collapsed "Ще" (more) block.
+- Both blocks are grouped by topic: Війна, Політика, Економіка, Світ, Суспільство, Технології, Футбол, Інше.
+  The topic with the most important event goes first.
 - Output: `docs/index.html` (the page) and `docs/digest.json` (for the widget: `top` and `more` lists).
 
 ## Setup
@@ -40,7 +42,7 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 | Variable | Default | What it does |
 |---|---|---|
 | `WINDOW_HOURS` | 10 | how many hours back to take posts from |
-| `TOP_N` | 7 | how many events go into "Головне" |
+| `TOP_N` | 7 | how many events are shown in full (`top`) |
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | model used for the summary |
 
 ## Schedule

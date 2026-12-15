@@ -45,6 +45,8 @@ There are no tests or linter.
 - The bot pushes to `main`, so run `git pull --rebase` before pushing.
 - Importance is the number of distinct channels per event, computed in code from the post `ids`
   Claude returns. `low: true` events always sort last.
+- Topics are the fixed `TOPICS` list in `digest.py`, repeated in `SYSTEM_PROMPT`: change both. The page and the
+  widget each group by topic themselves; `digest.json` keeps `top`/`more` in importance order.
 - `TOP_N` and `WINDOW_HOURS` in `digest.yml` override the defaults in `digest.py`.
 
 ## Conventions
