@@ -126,12 +126,14 @@ def summarize(posts):
     numbered = "\n\n".join(
         f"[{i}] ({p['channel']}, {p['time']}) {p['text']}" for i, p in enumerate(posts)
     )
-    resp = client.messages.create(
+    # thinking counts towards max_tokens too; the SDK requires streaming for limits this high
+    with client.messages.stream(
         model=os.environ.get("CLAUDE_MODEL", "claude-haiku-5-5"),
-        max_tokens=16000,
+        max_tokens=64000,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": numbered}],
-    )
+    ) as stream:
+        resp = stream.get_final_message()
     # take only text blocks (there are also "thinking" blocks)
     raw = "".join(b.text for b in resp.content if b.type == "text").strip()
     # cut out the JSON between the first { and the last }
