@@ -33,7 +33,7 @@ There are no tests or linter.
 ## Things to know
 
 - **`digest.json` is the widget's contract**: `generated` ("DD.MM.YYYY, HH:MM", Kyiv time), `count`,
-  `top[]` and `more[]` of `{title, topic}`. The widget parses the date out of `generated`.
+  `top[]` and `more[]` of `{title, short, topic}` (`short`: two-line description, may be empty). The widget parses the date out of `generated`.
   Its code is not in this repo: it is a Claude artifact named "Нічний дайджест", so changing
   the JSON shape means updating the widget too.
 - **Cron is UTC and does not follow DST**: 08:45 Kyiv is 06:45 UTC in winter, 05:45 in summer.

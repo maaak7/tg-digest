@@ -24,6 +24,7 @@ OUT = ROOT / "docs"
 TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
+MAX_SHORT = 85  # two lines in the widget
 TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Інше"]
 
 SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
@@ -32,6 +33,8 @@ Your tasks:
 1. Merge posts about the same event into one item (remove duplicates).
 2. For each event write a short title: at most 7 words and at most 55 characters (it must fit
    the widget in two lines), and EXACTLY ONE sentence of substance (up to 25 words).
+   Also write "short" for the widget: at most 75 characters, the key detail that the title does
+   NOT already say (a number, place, reason or consequence). Never repeat or rephrase the title.
    Use only facts from the posts, invent nothing. If sources contradict each other, say so.
 3. For each event give exactly one topic from this list: Війна, Політика, Економіка, Світ,
    Суспільство, Технології, Футбол, Інше. Технології is for tech, AI, gadgets and IT companies.
@@ -50,7 +53,7 @@ Your tasks:
    computed from the number of distinct channels, so do not skip any post about the event.
 Write titles and summaries in Ukrainian.
 Answer ONLY with valid JSON, no markdown:
-{"events":[{"title":"...","summary":"...","topic":"...","low":false,"ids":[1,2]}]}"""
+{"events":[{"title":"...","summary":"...","short":"...","topic":"...","low":false,"ids":[1,2]}]}"""
 
 
 def load_channels():
@@ -220,6 +223,13 @@ details{margin-top:24px}summary{cursor:pointer;color:var(--acc);font-weight:600;
     return "".join(parts)
 
 
+def widget_item(ev):
+    short = str(ev.get("short") or "").strip()
+    if len(short) > MAX_SHORT:  # the model overran: cut at a word
+        short = short[: MAX_SHORT - 1].rsplit(" ", 1)[0].rstrip(" ,.:;-–—") + "…"
+    return {"title": ev["title"], "short": short, "topic": ev.get("topic", "")}
+
+
 def write_output(data):
     OUT.mkdir(exist_ok=True)
     generated = datetime.now(TZ).strftime("%d.%m.%Y, %H:%M")
@@ -228,8 +238,8 @@ def write_output(data):
     widget = {
         "generated": generated,
         "count": len(top) + len(more),
-        "top": [{"title": ev["title"], "topic": ev.get("topic", "")} for ev in top],
-        "more": [{"title": ev["title"], "topic": ev.get("topic", "")} for ev in more][:12],
+        "top": [widget_item(ev) for ev in top],
+        "more": [widget_item(ev) for ev in more[:12]],
     }
     (OUT / "digest.json").write_text(json.dumps(widget, ensure_ascii=False, indent=1), encoding="utf-8")
     (OUT / "index.html").write_text(render_html(data, generated), encoding="utf-8")
@@ -242,6 +252,7 @@ def demo_data():
         "top": [
             {"title": "Приклад головної події", "topic": "Економіка",
              "summary": "Одне речення суті, яку згадали кілька каналів.",
+             "short": "Коротка деталь для віджета",
              "sources": src(4), "channels": 4},
         ],
         "more": [
