@@ -10,8 +10,11 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
   Strikes on targets in Russia are merged into one item, and news about weapon deliveries goes last.
 - Events are ranked by the number of distinct channels that covered them.
   The first `TOP_N` (default 7) are shown in full (`top`), the rest go into a collapsed "Ще" (more) block.
-- Both blocks are grouped by topic: Війна, Політика, Економіка, Світ, Суспільство, Технології, Футбол, Інше.
+- Both blocks are grouped by topic: Війна, Політика, Економіка, Світ, Суспільство, Технології, Футбол,
+  Тернопіль, Інше.
   The topic with the most important event goes first.
+- Ternopil: safety, roads, weather warnings and decisions of the authorities are always kept;
+  power outage schedules and minor local news are dropped.
 - Output: `docs/index.html` (the page) and `docs/digest.json` (for the widget: `top` and `more` lists).
 
 ## Setup

@@ -25,7 +25,7 @@ TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
 MAX_SHORT = 78  # two lines in the widget
-TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Інше"]
+TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Тернопіль", "Інше"]
 
 SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
 You get a numbered list of overnight posts from Telegram channels. Many posts are about the same event.
@@ -37,8 +37,10 @@ Your tasks:
    NOT already say (a number, place, reason or consequence). Never repeat or rephrase the title.
    Use only facts from the posts, invent nothing. If sources contradict each other, say so.
 3. For each event give exactly one topic from this list: Війна, Політика, Економіка, Світ,
-   Суспільство, Технології, Футбол, Інше. Технології is for tech, AI, gadgets and IT companies.
+   Суспільство, Технології, Футбол, Тернопіль, Інше. Технології is for tech, AI, gadgets and IT companies.
    Футбол is for everything about football (matches, transfers, clubs); other sports go to Інше.
+   Тернопіль is for local news of Ternopil and Ternopil region (see rule 8); national news
+   stays in its own topic even if a Ternopil channel posted it.
    Use Інше only when nothing else fits.
 4. Drop: ads, giveaways, channel farewells, minor local news without wider significance,
    posts with no news value, and posts whose substance is only in an image (tables, memes).
@@ -52,6 +54,13 @@ Your tasks:
    important to this reader: set "low": true for such events (false for all others).
 7. For each event return the numbers of ALL source posts (field "ids"): importance is later
    computed from the number of distinct channels, so do not skip any post about the event.
+8. The reader lives in Ternopil. ALWAYS keep local news of Ternopil and Ternopil region about:
+   safety (attacks, explosions, accidents, crime, emergencies), roads and traffic (closures, repairs,
+   ice), weather warnings, and important decisions of the local authorities (including fares and
+   tariffs). These are never "minor local news". An attack on Ternopil region is its own event with
+   the topic Тернопіль, not a part of the merged item from rule 5.
+   ALWAYS drop power outage schedules (the reader has a separate app), ordinary daily forecasts,
+   and other minor Ternopil news: contests, anniversaries, ceremonies, charity events, sports.
 Write titles and summaries in Ukrainian.
 Answer ONLY with valid JSON, no markdown:
 {"events":[{"title":"...","summary":"...","short":"...","topic":"...","low":false,"ids":[1,2]}]}"""
