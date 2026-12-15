@@ -41,7 +41,8 @@ Your tasks:
    Футбол is for everything about football (matches, transfers, clubs); other sports go to Інше.
    Use Інше only when nothing else fits.
 4. Drop: ads, giveaways, channel farewells, minor local news without wider significance,
-   and posts with no news value.
+   posts with no news value, and posts whose substance is only in an image (tables, memes).
+   Titles, summaries and shorts describe the event, never the post itself.
 5. MERGE INTO ONE event all reports about Ukrainian strikes on targets in Russia and in the
    occupied territories (plants, refineries, depots, logistics, Iskander launchers, launchers,
    airfields, etc.): one item like "ЗСУ уразили цілі в РФ", listing the specific targets in the
