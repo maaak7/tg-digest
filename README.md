@@ -9,10 +9,9 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 - Claude merges posts about the same event, writes a short title and one sentence of substance.
   Strikes on targets in Russia are merged into one item, and news about weapon deliveries goes last.
 - Events are ranked by the number of distinct channels that covered them.
-  The first `TOP_N` (default 7) are shown in full (`top`), the rest go into a collapsed "Ще" (more) block.
-- Both blocks are grouped by topic: Війна, Політика, Економіка, Світ, Суспільство, Технології, Футбол,
-  Тернопіль, Інше.
-  The topic with the most important event goes first.
+  The page shows all of them; in `digest.json` the first `TOP_N` (default 7) go into `top`, the rest into `more`.
+- The page is grouped by topic in a fixed order (`TOPICS` in `digest.py`): Війна, Світ, Політика,
+  Суспільство, Економіка, Футбол, Технології, Тернопіль, Інше.
 - Ternopil: safety, roads, weather warnings and decisions of the authorities are always kept;
   power outage schedules and minor local news are dropped.
 - Output: `docs/index.html` (the page) and `docs/digest.json` (for the widget: `top` and `more` lists).
@@ -45,7 +44,7 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 | Variable | Default | What it does |
 |---|---|---|
 | `WINDOW_HOURS` | 10 | how many hours back to take posts from |
-| `TOP_N` | 7 | how many events are shown in full (`top`) |
+| `TOP_N` | 7 | how many events go into `top` in `digest.json` |
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | model used for the summary |
 
 ## Schedule
@@ -56,6 +55,12 @@ generated after 08:00. Manual runs always regenerate.
 
 In winter (UTC+2) use `45 6 * * *` and `53 6 * * *`, in summer (UTC+3) `45 5 * * *` and `53 5 * * *`.
 `WINDOW_HOURS: "10"` covers roughly 22:45-08:45.
+
+## Push notifications (being tested)
+
+Open the page in Safari, Share → Add to Home Screen, open it from the icon and tap "Увімкнути сповіщення".
+Copy the subscription code at the bottom of the page into `.secrets/subscription.json`.
+`python push.py` then sends a push signed with `.secrets/vapid.pem`. It is not part of the workflow yet.
 
 ## Updating after code changes
 

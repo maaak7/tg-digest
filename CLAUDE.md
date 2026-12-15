@@ -15,7 +15,9 @@ digest.yml (cron) -> digest.py: Telethon -> Claude -> docs/{index.html,digest.js
 - `digest.py`: the whole pipeline (fetch, summarize, render, write).
 - `channels.txt`: one channel per line, `@username` or numeric id; `#` starts a comment.
 - `login.py`: interactive one-time login that prints `TG_SESSION`. The user runs it, not Claude.
-- `docs/`: generated output. Never edit by hand.
+- `push.py`: sends a web push about the digest; run by hand, not in the workflow yet. Keys are in `.secrets/` (gitignored).
+- `docs/`: `index.html` and `digest.json` are generated, never edit by hand. `sw.js`, `manifest.json` and
+  `icon.png` are static files for the Home Screen app and web push.
 
 ## Commands
 
@@ -45,12 +47,13 @@ There are no tests or linter.
 - The bot pushes to `main`, so run `git pull --rebase` before pushing.
 - Importance is the number of distinct channels per event, computed in code from the post `ids`
   Claude returns. `low: true` events always sort last.
-- Topics are the fixed `TOPICS` list in `digest.py`, repeated in `SYSTEM_PROMPT`: change both. The page and the
-  widget each group by topic themselves; `digest.json` keeps `top`/`more` in importance order.
+- Topics are the fixed `TOPICS` list in `digest.py`, repeated in `SYSTEM_PROMPT`: change both. The page shows
+  topics in `TOPICS` order; the widget groups by topic itself; `digest.json` keeps `top`/`more` in importance order.
 - `TOP_N` and `WINDOW_HOURS` in `digest.yml` override the defaults in `digest.py`.
 
 ## Conventions
 
 - Code, comments and docs are in English. Digest content, page UI and log messages are in Ukrainian.
-- The repo and the Pages site are public. Never commit or print `TG_SESSION` (full access to the
+- `VAPID_PUBLIC_KEY` in `digest.py` must match `.secrets/vapid.pem`; changing it invalidates the phone's subscription.
+- The repo and the Pages site are public. Never commit or print `.secrets/`, `TG_SESSION` (full access to the
   Telegram account), `TG_API_HASH` or `ANTHROPIC_API_KEY`; they live only in GitHub secrets.

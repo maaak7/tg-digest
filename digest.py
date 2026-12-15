@@ -25,7 +25,8 @@ TZ = ZoneInfo("Europe/Kyiv")
 MAX_POSTS = 400
 MAX_CHARS = 700
 MAX_SHORT = 78  # two lines in the widget
-TOPICS = ["Війна", "Політика", "Економіка", "Світ", "Суспільство", "Технології", "Футбол", "Тернопіль", "Інше"]
+# the order here is the order of topics on the page
+TOPICS = ["Війна", "Світ", "Політика", "Суспільство", "Економіка", "Футбол", "Технології", "Тернопіль", "Інше"]
 
 SYSTEM_PROMPT = """You are the editor of a morning news digest, written in Ukrainian.
 You get a numbered list of overnight posts from Telegram channels. Many posts are about the same event.
@@ -169,67 +170,143 @@ def summarize(posts):
 
 
 def by_topic(events):
-    """Group events by topic. Topics go in order of their most important event; order inside is kept."""
+    """Group events by topic. Topics go in the order of TOPICS; order inside is kept."""
     groups = {}
     for ev in events:
         groups.setdefault(ev.get("topic") or "Інше", []).append(ev)
-    return list(groups.items())
+    return [(topic, groups[topic]) for topic in TOPICS if topic in groups]
 
 
-def chips(sources):
-    return "".join(
+TOPIC_COLORS = {
+    "Війна": "#e5484d", "Політика": "#8e6bd8", "Економіка": "#2f9e62", "Світ": "#2f7fd6", "Суспільство": "#d9822b",
+    "Технології": "#1598a8", "Футбол": "#6a9a1f", "Тернопіль": "#d6589a", "Інше": "#868e96",
+}
+
+
+def plural(n, one, few, many):
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return few
+    return many
+
+
+# public half of the key that push.py signs with
+VAPID_PUBLIC_KEY = "BLl_osYb87zGDw3b39MvO4bRDPuhIbisHljcyeQwYdAJ7wgtDdF1Eu2eRdwIn3kkIvjXcap1FJVhMkvNu1S0wKI"
+
+# Visible only when the page is opened from its Home Screen icon: iOS allows web push only there.
+PUSH_JS = """
+const KEY = "%s";
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $("msg").textContent = t; };
+const loaded = Date.now();
+const refresh = () => location.replace("./?t=" + Date.now());
+async function init() {
+  if (!(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) return;
+  // iOS keeps the page in memory, so it could show yesterday's digest
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - loaded > 30 * 60000) refresh();
+  });
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  navigator.serviceWorker.addEventListener("message", refresh);
+  await navigator.serviceWorker.register("sw.js");
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const show = () => { $("on").hidden = !!sub; $("copy").hidden = !sub; };
+  show();
+  $("on").onclick = async () => {
+    try {
+      if (await Notification.requestPermission() !== "granted") return say("Сповіщення не дозволено.");
+      const raw = atob(KEY.replace(/-/g, "+").replace(/_/g, "/"));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+      say("Сповіщення увімкнено. Код підписки внизу сторінки.");
+      show();
+    } catch (e) { say("Помилка: " + e.message); }
+  };
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(sub)); $("copy").textContent = "Скопійовано"; }
+    catch (e) { $("copy").textContent = "Не скопіювалося: " + e.message; }
+  };
+}
+init().catch((e) => say("Помилка: " + e.message));
+""" % VAPID_PUBLIC_KEY
+
+
+def source_links(sources):
+    return "<div class='src'>" + "".join(
         f"<a href='{html.escape(x['link'])}' rel='noopener'>{html.escape(x['channel'])}</a>"
         for x in sources
-    )
+    ) + "</div>"
+
+
+def topic_heading(topic):
+    color = TOPIC_COLORS.get(topic, TOPIC_COLORS["Інше"])
+    return f"<h2><i style='background:{color}'></i>{html.escape(topic)}</h2>"
 
 
 def render_html(data, generated):
     css = """
-:root{color-scheme:light dark;--bg:#fff;--fg:#1c1c1e;--mut:#6b7280;--card:#f3f4f6;--acc:#2563eb}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#e8e8ea;--mut:#9aa0aa;--card:#1a1d24;--acc:#60a5fa}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
-font:16px/1.5 -apple-system,system-ui,sans-serif;padding:16px;max-width:720px;margin:auto}
-h1{font-size:22px;margin:8px 0 2px}.date{color:var(--mut);font-size:14px;margin-bottom:20px}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--acc);margin:28px 0 10px}
-.ev{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px}
-.meta{font-size:12px;color:var(--mut);margin-bottom:4px}
-.ev h3{font-size:16px;margin:0 0 4px}.ev p{margin:0 0 8px}
-.src a{display:inline-block;font-size:12px;color:var(--mut);border:1px solid var(--mut);
-border-radius:99px;padding:1px 8px;margin:0 6px 4px 0;text-decoration:none}
-details{margin-top:24px}summary{cursor:pointer;color:var(--acc);font-weight:600;padding:8px 0}
-.more{padding:8px 0;border-bottom:1px solid var(--card)}.more b{font-weight:600}
-.empty{color:var(--mut);margin-top:40px;text-align:center}
+:root{color-scheme:light dark;--bg:#f2f2f6;--fg:#17181c;--mut:#686c76;--card:#fff;--line:#e6e7ec}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0e11;--fg:#ececef;--mut:#989ca7;--card:#191b20;--line:#2a2d34}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--fg);
+font:16px/1.45 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow-wrap:anywhere;
+padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0}
+.date{color:var(--mut);font-size:15px;margin-top:4px}
+h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;margin:26px 4px 8px}
+h2 i{width:8px;height:8px;border-radius:50%}
+.list{background:var(--card);border-radius:18px;padding:0 16px}
+.ev{padding:14px 0}.ev+.ev{border-top:1px solid var(--line)}
+h3{font-size:17px;line-height:1.3;font-weight:600;margin:0}
+.ev p{color:var(--mut);font-size:15px;margin:5px 0 0}
+summary{cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 3px 8px;
+border:solid var(--mut);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+details[open]>summary::after{transform:rotate(-135deg);margin-bottom:0}
+.n>summary{display:inline-block;color:var(--mut);font-size:13px;padding:8px 12px 2px 0}
+.src{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.src a{font-size:14px;color:var(--fg);background:var(--bg);border-radius:10px;padding:7px 11px;text-decoration:none}
+#msg{color:var(--mut);font-size:14px;margin-top:12px}#msg:empty{display:none}
+button{font:inherit;font-size:15px;border:0;border-radius:12px;padding:11px 16px;cursor:pointer}
+#on{font-weight:600;background:#2563eb;color:#fff;margin-top:14px}
+#copy{display:block;margin:16px auto 0;background:none;color:var(--mut);font-size:13px}
+button[hidden]{display:none!important}
+.end,.empty{color:var(--mut);font-size:15px;text-align:center;margin:32px 0 0}
 """
     parts = [
         "<!doctype html><html lang='uk'><head><meta charset='utf-8'>",
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>",
+        "<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>",
         "<title>Нічний дайджест</title>",
+        "<link rel='manifest' href='manifest.json'><link rel='apple-touch-icon' href='icon.png'>",
+        "<meta name='apple-mobile-web-app-title' content='Дайджест'>",
         f"<style>{css}</style></head><body>",
         "<h1>Нічний дайджест</h1>",
         f"<div class='date'>{html.escape(generated)}</div>",
+        "<div id='msg' role='status'></div><button id='on' hidden>Увімкнути сповіщення</button>",
     ]
-    top, more = data.get("top", []), data.get("more", [])
-    if not top and not more:
-        parts.append("<p class='empty'>За ніч нічого важливого.</p>")
-    for topic, events in by_topic(top):
-        parts.append(f"<h2>{html.escape(topic)}</h2>")
+    # the page shows everything in one list; the top/more split is only for the widget
+    all_events = data.get("top", []) + data.get("more", [])
+    for topic, events in by_topic(all_events):
+        parts.append(f"{topic_heading(topic)}<div class='list'>")
         for ev in events:
-            parts.append("<div class='ev'>")
-            parts.append(f"<div class='meta'>каналів: {ev['channels']}</div>")
-            parts.append(f"<h3>{html.escape(ev['title'])}</h3>")
-            parts.append(f"<p>{html.escape(ev.get('summary', ''))}</p>")
-            parts.append(f"<div class='src'>{chips(ev['sources'])}</div></div>")
-    if more:
-        parts.append(f"<details><summary>Ще {len(more)}</summary>")
-        for topic, events in by_topic(more):
-            parts.append(f"<h2>{html.escape(topic)}</h2>")
-            for ev in events:
-                parts.append(
-                    f"<div class='more'><b>{html.escape(ev['title'])}</b>"
-                    f"<div class='src'>{chips(ev['sources'])}</div></div>"
-                )
-        parts.append("</details>")
-    parts.append("</body></html>")
+            n = ev["channels"]
+            parts.append(f"<div class='ev'><h3>{html.escape(ev['title'])}</h3>")
+            if ev.get("summary"):
+                parts.append(f"<p>{html.escape(ev['summary'])}</p>")
+            parts.append(
+                f"<details class='n'><summary>{n} {plural(n, 'канал', 'канали', 'каналів')}</summary>"
+                f"{source_links(ev['sources'])}</details></div>"
+            )
+        parts.append("</div>")
+    if all_events:
+        parts.append("<p class='end'>Це все. Гарного дня ☕</p>")
+    else:
+        parts.append("<p class='empty'>За ніч нічого важливого.</p>")
+    parts.append("<button id='copy' hidden>Скопіювати код підписки</button>")
+    parts.append(f"<script>{PUSH_JS}</script></body></html>")
     return "".join(parts)
 
 
