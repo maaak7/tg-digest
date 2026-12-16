@@ -8,7 +8,7 @@ A morning digest of overnight Telegram posts. There is no server: a GitHub Actio
 static files, GitHub Pages serves them, and an iPhone widget polls the JSON.
 
 ```
-digest.yml (cron) -> digest.py: Telethon -> Claude -> docs/{index.html,digest.json}
+digest.yml (iPhone automation, cron as backup) -> digest.py: Telethon -> Claude -> docs/{index.html,digest.json}
   -> bot commits docs/ to main -> GitHub Pages deploy -> push.py -> iPhone (Home Screen web app)
                                                       -> iOS Claude widget
 ```
@@ -44,6 +44,8 @@ There are no tests or linter.
 - **GitHub cron is best effort**: runs can start late or be dropped, especially at the top of the hour.
   Hence two crons (08:45 and a backup at 08:53). Scheduled runs skip if `docs/digest.json` was already
   generated today after 08:00 Kyiv; manual runs always regenerate.
+- **The main trigger is an iPhone Shortcuts automation** at 08:45 that calls `workflow_dispatch` with `auto: true`.
+  Such runs skip like scheduled ones. No cron run had ever fired as of 2026-12-16.
 - **The time window is relative to the actual run time** (`now - WINDOW_HOURS`), so a late run shifts it.
 - Pushing code does not regenerate the digest; it only redeploys Pages with the existing `docs/`.
 - The bot pushes to `main`, so run `git pull --rebase` before pushing.

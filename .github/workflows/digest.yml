@@ -5,7 +5,12 @@ on:
     # UTC; Kyiv is UTC+2 in winter, UTC+3 in summer
     - cron: "45 6 * * *"   # 08:45 Kyiv in winter
     - cron: "53 6 * * *"   # 08:53, backup: skipped if the digest is already fresh
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      auto:   # the iPhone automation sends true: the main morning trigger, GitHub cron is the backup
+        description: Пропустити, якщо ранковий дайджест уже є
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -23,12 +28,14 @@ jobs:
           ref: main   # latest commit, not the one from when the run was queued
       - name: Перевірити, чи дайджест уже є
         id: check
+        env:
+          AUTO: ${{ github.event_name == 'schedule' || inputs.auto }}
         run: |
           generated=$(jq -r '.generated // ""' docs/digest.json || true)   # "DD.MM.YYYY, HH:MM"
           today=$(TZ=Europe/Kyiv date +%d.%m.%Y)
           fresh=false
           # manual runs always regenerate; a digest made before 08:00 is not the morning one
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "${generated%%,*}" == "$today" && ! "${generated##*, }" < "08:00" ]]; then
+          if [[ "$AUTO" == "true" && "${generated%%,*}" == "$today" && ! "${generated##*, }" < "08:00" ]]; then
             fresh=true
           fi
           echo "Останній дайджест: $generated, пропустити: $fresh"

@@ -49,6 +49,12 @@ events with Claude, and publishes an HTML page plus a `digest.json` for an iPhon
 
 ## Schedule
 
+The main trigger is an iPhone Shortcuts automation at 08:45 (GitHub cron proved unreliable). It sends
+`POST https://api.github.com/repos/maaak7/tg-digest/actions/workflows/digest.yml/dispatches`
+with the header `Authorization: Bearer <token>` and the JSON body `{"ref": "main", "inputs": {"auto": "true"}}`.
+The token is fine-grained, limited to this repository with Actions: Read and write, and is stored only on the phone.
+The cron below is the backup.
+
 The cron in `digest.yml` is in UTC. It runs at 08:45 Kyiv time, with a backup at 08:53 because
 GitHub may delay or drop scheduled runs. The backup does nothing if today's digest was already
 generated after 08:00. Manual runs always regenerate.
